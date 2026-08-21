@@ -1,0 +1,78 @@
+{
+    "dataset": {
+        "file": "D:\\Projects\\sales-data-engineering-pipeline\\data\\processed\\sales_clean.csv",
+        "row_count": 2097152,
+        "unique_order_ids": 2097152,
+        "chunks_processed": 21
+    },
+    "checks": {
+        "row_count": {
+            "status": "PASS",
+            "actual": 2097152,
+            "expected": 2097152
+        },
+        "null_check": {
+            "status": "PASS",
+            "total_nulls": 0,
+            "by_column": {
+                "Region": 0,
+                "Country": 0,
+                "Item_Type": 0,
+                "Sales_Channel": 0,
+                "Order_Priority": 0,
+                "Order_Date": 0,
+                "Order_ID": 0,
+                "Ship_Date": 0,
+                "Units_Sold": 0,
+                "Unit_Price": 0,
+                "Unit_Cost": 0,
+                "Total_Revenue": 0,
+                "Total_Cost": 0,
+                "Total_Profit": 0
+            }
+        },
+        "duplicate_check": {
+            "status": "PASS",
+            "duplicate_order_ids": 0
+        },
+        "date_check": {
+            "status": "PASS",
+            "invalid_ship_dates": 0
+        },
+        "quantity_check": {
+            "status": "PASS",
+            "invalid_quantities": 0
+        },
+        "unit_price_check": {
+            "status": "PASS",
+            "invalid_unit_prices": 0
+        },
+        "unit_cost_check": {
+            "status": "PASS",
+            "invalid_unit_costs": 0
+        },
+        "cost_price_check": {
+            "status": "PASS",
+            "invalid_relationships": 0
+        },
+        "revenue_reconciliation": {
+            "status": "PASS",
+            "mismatches": 0
+        },
+        "cost_reconciliation": {
+            "status": "PASS",
+            "mismatches": 0
+        },
+        "profit_reconciliation": {
+            "status": "PASS",
+            "mismatches": 0
+        },
+        "geography_consistency": {
+            "status": "PASS",
+            "inconsistencies": 0,
+            "unique_countries": 185
+        }
+    },
+    "final_status": "PASS",
+    "processing_time_seconds": 6.28
+}

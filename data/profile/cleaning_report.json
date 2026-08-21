@@ -1,0 +1,16 @@
+{
+    "input_file": "D:\\Projects\\sales-data-engineering-pipeline\\data\\raw\\sales_5000000.csv",
+    "output_file": "D:\\Projects\\sales-data-engineering-pipeline\\data\\processed\\sales_clean.csv",
+    "raw_rows": 5000000,
+    "clean_rows": 2097152,
+    "rows_removed": 2902848,
+    "chunks_processed": 50,
+    "unique_order_ids_after_cleaning": 2097152,
+    "validation": {
+        "null_rows": 0,
+        "invalid_numeric_rows": 0,
+        "invalid_date_rows": 0,
+        "business_rule_errors": 0
+    },
+    "processing_time_seconds": 76.78
+}
