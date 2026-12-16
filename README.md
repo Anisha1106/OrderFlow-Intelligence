@@ -2,7 +2,7 @@
 
 A portfolio project for Olist Brazilian E-Commerce analytics using Python, PostgreSQL, and Power BI. It demonstrates source profiling, grain-aware cleaning, dimensional modeling, data quality checks, DAX design, and a three-page report plan.
 
-> **Current status:** Olist CSV profiling, cleaning, and Python validation are complete. The PostgreSQL pipeline ran on a temporary PostgreSQL 16.15 instance and all 34 SQL quality checks passed. The temporary instance is stopped after verification; Power BI Desktop/PBIX, RLS, and screenshots remain pending. Do not present the old reference PBIX or image as an OrderFlow report.
+
 
 ## Project objective
 
