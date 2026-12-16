@@ -1,86 +1,31 @@
-USE SalesDataEngineering;
-GO
+INSERT INTO dw.fact_orders(order_id,customer_key,purchase_date_key,delivered_date_key,estimated_date_key,order_status,purchase_timestamp,approved_timestamp,carrier_timestamp,delivered_timestamp,estimated_delivery_timestamp)
+SELECT o.order_id,c.customer_key,to_char(o.order_purchase_timestamp::timestamp::date,'YYYYMMDD')::integer,
+       to_char(NULLIF(o.order_delivered_customer_date,'')::timestamp::date,'YYYYMMDD')::integer,
+       to_char(NULLIF(o.order_estimated_delivery_date,'')::timestamp::date,'YYYYMMDD')::integer,
+       o.order_status,o.order_purchase_timestamp::timestamp,
+       NULLIF(o.order_approved_at,'')::timestamp,NULLIF(o.order_delivered_carrier_date,'')::timestamp,
+       NULLIF(o.order_delivered_customer_date,'')::timestamp,NULLIF(o.order_estimated_delivery_date,'')::timestamp
+FROM stg.orders o JOIN dw.dim_customer c USING(customer_id);
 
-/* =========================================================
-   Load FactSales
-   Grain:
-   One row = one unique sales transaction
-   identified by Order_ID for one Item_Type
-   ========================================================= */
+INSERT INTO dw.fact_order_items(order_id,order_item_id,customer_key,seller_key,product_key,order_date_key,delivery_date_key,price,freight_value)
+SELECT i.order_id,i.order_item_id::smallint,c.customer_key,s.seller_key,p.product_key,
+       to_char(o.order_purchase_timestamp::timestamp::date,'YYYYMMDD')::integer,
+       to_char(NULLIF(o.order_delivered_customer_date,'')::timestamp::date,'YYYYMMDD')::integer,
+       i.price::numeric(12,2),i.freight_value::numeric(12,2)
+FROM stg.order_items i JOIN stg.orders o USING(order_id)
+JOIN dw.dim_customer c USING(customer_id) JOIN dw.dim_seller s USING(seller_id)
+JOIN dw.dim_product p USING(product_id);
 
-INSERT INTO dw.FactSales
-(
-    Order_ID,
-    OrderDateKey,
-    ShipDateKey,
-    GeographyKey,
-    ItemKey,
-    SalesOrderKey,
-    Units_Sold,
-    Total_Revenue,
-    Total_Cost,
-    Total_Profit
-)
-SELECT
-    s.Order_ID,
+INSERT INTO dw.fact_payments(order_id,payment_sequential,customer_key,order_date_key,payment_type,payment_installments,payment_value)
+SELECT p.order_id,p.payment_sequential::smallint,c.customer_key,
+       to_char(o.order_purchase_timestamp::timestamp::date,'YYYYMMDD')::integer,
+       p.payment_type,p.payment_installments::smallint,p.payment_value::numeric(12,2)
+FROM stg.payments p JOIN stg.orders o USING(order_id) JOIN dw.dim_customer c USING(customer_id);
 
-    /* Order Date → DimDate */
-    d_order.DateKey AS OrderDateKey,
-
-    /* Ship Date → DimDate
-       Same dimension, different role */
-    d_ship.DateKey AS ShipDateKey,
-
-    /* Geography dimension */
-    g.GeographyKey,
-
-    /* Item dimension */
-    i.ItemKey,
-
-    /* Junk dimension */
-    so.SalesOrderKey,
-
-    /* Measures */
-    s.Units_Sold,
-    s.Total_Revenue,
-    s.Total_Cost,
-    s.Total_Profit
-
-FROM stg.sales AS s
-
-INNER JOIN dw.DimDate AS d_order
-    ON d_order.FullDate = s.Order_Date
-
-INNER JOIN dw.DimDate AS d_ship
-    ON d_ship.FullDate = s.Ship_Date
-
-INNER JOIN dw.DimGeography AS g
-    ON g.Region = s.Region
-   AND g.Country = s.Country
-
-INNER JOIN dw.DimItem AS i
-    ON i.Item_Type = s.Item_Type
-
-INNER JOIN dw.DimSalesOrder AS so
-    ON so.Sales_Channel = s.Sales_Channel
-   AND so.Order_Priority = s.Order_Priority;
-GO
-
-
-PRINT 'FactSales loaded successfully.';
-GO
-
-
-/* =========================================================
-   Fact load summary
-   ========================================================= */
-
-SELECT
-    COUNT(*) AS Row_Count,
-    COUNT(DISTINCT Order_ID) AS Unique_Order_IDs,
-    SUM(CAST(Units_Sold AS BIGINT)) AS Total_Units_Sold,
-    SUM(Total_Revenue) AS Total_Revenue,
-    SUM(Total_Cost) AS Total_Cost,
-    SUM(Total_Profit) AS Total_Profit
-FROM dw.FactSales;
-GO
+INSERT INTO dw.fact_reviews(review_id,order_id,customer_key,order_date_key,review_date_key,review_score,review_creation_date,review_answer_timestamp)
+SELECT r.review_id,r.order_id,c.customer_key,
+       to_char(o.order_purchase_timestamp::timestamp::date,'YYYYMMDD')::integer,
+       to_char(NULLIF(r.review_creation_date,'')::timestamp::date,'YYYYMMDD')::integer,
+       r.review_score::smallint,NULLIF(r.review_creation_date,'')::timestamp,
+       NULLIF(r.review_answer_timestamp,'')::timestamp
+FROM stg.reviews r JOIN stg.orders o USING(order_id) JOIN dw.dim_customer c USING(customer_id);

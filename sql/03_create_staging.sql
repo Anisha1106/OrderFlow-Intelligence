@@ -1,30 +1,10 @@
-USE SalesDataEngineering;
-GO
-
-IF OBJECT_ID('stg.sales', 'U') IS NOT NULL
-BEGIN
-    DROP TABLE stg.sales;
-END;
-GO
-
-CREATE TABLE stg.sales
-(
-    Region          NVARCHAR(100) NOT NULL,
-    Country         NVARCHAR(100) NOT NULL,
-    Item_Type       NVARCHAR(50)  NOT NULL,
-    Sales_Channel   NVARCHAR(20)  NOT NULL,
-    Order_Priority  CHAR(1)       NOT NULL,
-    Order_Date      DATE         NOT NULL,
-    Order_ID        BIGINT       NOT NULL,
-    Ship_Date       DATE         NOT NULL,
-    Units_Sold      INT          NOT NULL,
-    Unit_Price      DECIMAL(18,2) NOT NULL,
-    Unit_Cost       DECIMAL(18,2) NOT NULL,
-    Total_Revenue   DECIMAL(18,2) NOT NULL,
-    Total_Cost      DECIMAL(18,2) NOT NULL,
-    Total_Profit    DECIMAL(18,2) NOT NULL
-);
-GO
-
-PRINT 'Table stg.sales created.';
-GO
+/* Text staging preserves source IDs, ZIP leading zeroes, and empty values. */
+CREATE TABLE IF NOT EXISTS stg.customers(customer_id text, customer_unique_id text, customer_zip_code_prefix text, customer_city text, customer_state text);
+CREATE TABLE IF NOT EXISTS stg.orders(order_id text, customer_id text, order_status text, order_purchase_timestamp text, order_approved_at text, order_delivered_carrier_date text, order_delivered_customer_date text, order_estimated_delivery_date text);
+CREATE TABLE IF NOT EXISTS stg.order_items(order_id text, order_item_id text, product_id text, seller_id text, shipping_limit_date text, price text, freight_value text);
+CREATE TABLE IF NOT EXISTS stg.payments(order_id text, payment_sequential text, payment_type text, payment_installments text, payment_value text);
+CREATE TABLE IF NOT EXISTS stg.reviews(review_id text, order_id text, review_score text, review_comment_title text, review_comment_message text, review_creation_date text, review_answer_timestamp text);
+CREATE TABLE IF NOT EXISTS stg.products(product_id text, product_category_name text, product_name_lenght text, product_description_lenght text, product_photos_qty text, product_weight_g text, product_length_cm text, product_height_cm text, product_width_cm text);
+CREATE TABLE IF NOT EXISTS stg.sellers(seller_id text, seller_zip_code_prefix text, seller_city text, seller_state text);
+CREATE TABLE IF NOT EXISTS stg.geolocation(geolocation_zip_code_prefix text, geolocation_lat text, geolocation_lng text, geolocation_city text, geolocation_state text);
+CREATE TABLE IF NOT EXISTS stg.category_translation(product_category_name text, product_category_name_english text);

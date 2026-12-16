@@ -1,855 +1,128 @@
-# Sales Data Engineering Pipeline
+# OrderFlow Intelligence
 
-An end-to-end data engineering and analytics project built to demonstrate a complete data pipeline using Python, Pandas, SQL Server, Kimball dimensional modeling, Power BI, DAX, and data quality validation.
+A portfolio project for Olist Brazilian E-Commerce analytics using Python, PostgreSQL, and Power BI. It demonstrates source profiling, grain-aware cleaning, dimensional modeling, data quality checks, DAX design, and a three-page report plan.
 
-The project transforms a large raw sales dataset into a validated SQL Server data warehouse and an interactive Power BI analytics dashboard.
+> **Current status:** Olist CSV profiling, cleaning, and Python validation are complete. The PostgreSQL pipeline ran on a temporary PostgreSQL 16.15 instance and all 34 SQL quality checks passed. The temporary instance is stopped after verification; Power BI Desktop/PBIX, RLS, and screenshots remain pending. Do not present the old reference PBIX or image as an OrderFlow report.
 
----
+## Project objective
 
-## Project Overview
+Make Olist order, item, payment, review, product, customer, and seller data usable for clear sales and delivery decisions while preserving each source table's grain.
 
-The pipeline processes a raw CSV dataset containing 5 million sales records.
+## Verified source summary
 
-The main transformation is:
-
-```text
-5,000,000 raw rows
-        ↓
-Python / Pandas
-        ↓
-Exact duplicate removal
-        ↓
-2,097,152 validated transactions
-        ↓
-SQL Server Staging
-        ↓
-Kimball Star Schema
-        ↓
-Data Quality Validation
-        ↓
-Power BI
-        ↓
-Sales Analytics Dashboard
-```
-
-The project demonstrates how raw transactional data can be transformed into a structured analytical data warehouse and consumed by a business intelligence layer.
-
----
-
-## Business Problem
-
-A large raw sales dataset is difficult to use directly for analytical reporting because it contains:
-
-* exact duplicate records;
-* raw source column names and structures;
-* transactional attributes that need to be organized for analytics;
-* multiple business dimensions;
-* data quality requirements;
-* relationships between order, shipping, geography, item and sales attributes.
-
-The objective is to build a reliable end-to-end pipeline that:
-
-1. profiles the raw data;
-2. cleans and validates the dataset;
-3. loads the cleaned data into SQL Server;
-4. transforms the staging data into a Kimball star schema;
-5. validates the warehouse data;
-6. provides an analytical Power BI dashboard.
-
----
+- Nine CSV tables in `archive/`.
+- 99,441 orders and customer records; 112,650 item rows; 103,886 payment rows; 99,224 review rows.
+- 261,831 exact full-row duplicates removed from geolocation after comparing all columns; the processed file contains 738,332 rows.
+- Python validation: 20 checks passed, 0 failed. See `data/profile/olist_validation_report.json`.
+- Currency results and recommendations are listed in [`docs/findings.md`](docs/findings.md). Revenue is defined as item price, excluding freight.
 
 ## Architecture
 
-The implemented pipeline follows this architecture:
-
-```text
-Raw CSV
-   │
-   ▼
-Python / Pandas
-   │
-   ├── Profiling
-   ├── Cleaning
-   ├── Transformation
-   └── Validation
-   │
-   ▼
-Processed CSV
-   │
-   ▼
-SQL Server Staging
-   │
-   ▼
-Kimball Star Schema
-   │
-   ├── DimDate
-   ├── DimGeography
-   ├── DimItem
-   ├── DimSalesOrder
-   │
-   └── FactSales
-   │
-   ▼
-Data Quality Checks
-   │
-   ▼
-Power BI
-   │
-   ▼
-Analytics Dashboard
+```mermaid
+flowchart LR
+  A[Olist CSVs] --> B[Python profile, clean, validate]
+  B --> C[Processed tables]
+  C --> D[PostgreSQL staging]
+  D --> E[Star schema]
+  E --> F[Power BI semantic model]
+  F --> G[Sales Overview]
+  F --> H[Delivery and Reviews]
+  F --> I[Product and Seller Details]
 ```
 
-Detailed architecture documentation is available in:
+The full model and fact grains are in [`docs/architecture.md`](docs/architecture.md). The warehouse has four separate facts: orders, order items, payments, and reviews.
+
+## Repository layout
 
 ```text
-docs/architecture.md
+archive/                 Olist source CSVs
+python/                  Profile, clean, and pre-load validation scripts
+data/processed/          Cleaned table CSVs (generated locally)
+data/profile/            JSON profile, cleaning, and validation reports
+sql/                     PostgreSQL staging, dimensions, facts, load, and checks
+powerbi/                 Reference PBIX (not an OrderFlow report)
+docs/                    Architecture, dictionary, findings, DAX, report guide, interview prep
 ```
 
----
+## Run the Python stages
 
-## Dataset
+Run from the project folder:
 
-The source dataset contains:
-
-| Property                                 |     Value |
-| ---------------------------------------- | --------: |
-| Raw rows                                 | 5,000,000 |
-| Columns                                  |        14 |
-| Approximate file size                    |   ~596 MB |
-| Unique `Order_ID` values                 | 2,097,152 |
-| Final rows after exact duplicate removal | 2,097,152 |
-
-The raw dataset contains exact duplicate rows.
-
-Profiling confirmed that repeated `Order_ID` values represented identical complete records rather than different products or order lines.
-
-Therefore, exact duplicate rows are removed during the Python cleaning stage.
-
-### Dataset availability
-
-The raw and processed CSV files are intentionally **not included in the GitHub repository** because of their large file sizes.
-
-The expected local structure is:
-
-```text
-data/
-├── raw/
-│   ├── README.md
-│   └── sales_5000000.csv
-│
-├── processed/
-│   ├── README.md
-│   └── sales_clean.csv
-│
-└── profile/
-    ├── cleaning_report.json
-    ├── profile_report.json
-    └── validation_report.json
+```bash
+python3 python/01_profile.py
+python3 python/02_clean_transform.py
+python3 python/03_validate.py
 ```
 
-See the README files inside `data/raw/` and `data/processed/` for details.
+Raw files in `archive/` are not modified. The processed files are written under `data/processed/`.
 
----
+## Run PostgreSQL
 
-## Technologies
+The runner reads `PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE`, and `PROCESSED_DIR`. Start PostgreSQL, then run from the repository root with `psql` installed:
 
-### Programming & Data Processing
-
-* Python
-* Pandas
-
-### Database & Data Engineering
-
-* Microsoft SQL Server
-* SQL
-* ETL
-* Data Cleaning
-* Data Validation
-* Data Quality
-
-### Data Modeling
-
-* Kimball Dimensional Modeling
-* Star Schema
-* Fact Tables
-* Dimension Tables
-* Surrogate Keys
-* Degenerate Dimensions
-* Junk Dimensions
-* Role-Playing Dimensions
-
-### Business Intelligence
-
-* Power BI
-* DAX
-
-### Version Control
-
-* Git
-* GitHub
-
----
-
-# Python ETL Pipeline
-
-The Python layer is responsible for profiling, cleaning, transformation and validation before the data reaches SQL Server.
-
-## 1. Profiling
-
-Script:
-
-```text
-python/01_profile.py
+```bash
+PGHOST=localhost PGPORT=5432 PGUSER="$USER" PGDATABASE=orderflow_intelligence \
+  PROCESSED_DIR="$(pwd)/data/processed" ./sql/run_pipeline.sh
 ```
 
-The profiling stage analyzes:
+`04_load_staging.sh` uses PostgreSQL client-side `\copy` from the processed folder. The runner executes `09_data_quality_checks.sql` and `10_findings_queries.sql` after loading. The pipeline was verified on a temporary PostgreSQL 16.15 cluster; see `data/profile/postgres_validation_report.json`. Rerun on your persistent PostgreSQL instance if you use a different host/version or refreshed source files.
 
-* dataset structure;
-* column names;
-* data types;
-* NULL values;
-* duplicate records;
-* cardinality;
-* value distributions;
-* date validity;
-* financial calculation consistency.
+See [`docs/data_quality.md`](docs/data_quality.md) for expected counts, key rules, and limitations.
 
-Output:
+## Power BI report
 
-```text
-data/profile/profile_report.json
-```
+### Connect Power BI Desktop to PostgreSQL
 
----
+1. Open Power BI Desktop and choose **Home > Get data > PostgreSQL database**.
+2. Enter your PostgreSQL host and database (`orderflow_intelligence`). Choose **Import**.
+3. Sign in with a PostgreSQL account that has read access to the `dw` schema.
+4. In Navigator, select the reporting dimensions and facts: `dim_date`, `dim_customer`, `dim_seller`, `dim_product`, `fact_orders`, `fact_order_items`, `fact_payments`, and `fact_reviews`.
+5. In Power Query, rename the imported model tables to friendly aliases used in the DAX guide: `DimDate`, `DimCustomer`, `DimSeller`, `DimProduct`, `FactOrders`, `FactOrderItems`, `FactPayments`, and `FactReviews`. Keep their lower snake-case column names.
+6. Create one-to-many, single-direction relationships from dimensions to facts. Do not relate facts directly. Mark `DimDate[full_date]` as the date column and sort month/day names by their numeric columns.
+7. Add the DAX measures from [`docs/dax_measures.md`](docs/dax_measures.md). The measure set covers revenue, orders, average order value, previous year, YoY %, YTD, contribution %, ranking, late delivery %, delivery days, review score, and repeat customer %.
 
-## 2. Cleaning and Transformation
+### Planned report pages
 
-Script:
+| Page | Business question | Main content |
+|---|---|---|
+| **Sales Overview** | How are item sales changing, and which categories contribute most? | Revenue, orders, average order value, YoY%; monthly revenue line; top categories; seller-state revenue. |
+| **Delivery and Reviews** | How reliably are orders delivered, and how do review scores vary? | Late delivery %, average delivery days, review score cards; late/on-time trend; customer-state delivery comparison; review-score distribution. |
+| **Product and Seller Details** | Which categories and sellers drive item revenue and freight? | Category/seller matrix, top sellers, revenue, freight, category contribution, ranking. |
 
-```text
-python/02_clean_transform.py
-```
+The source has no human-readable product or seller names. Product detail is at category level; sellers use seller IDs. Revenue is item price and excludes freight. Payment value remains separate to avoid mixing fact grains.
 
-The cleaning stage:
+### Report interactions and formatting
 
-* standardizes column names;
-* removes exact duplicate rows;
-* performs required transformations;
-* prepares the dataset for SQL Server;
-* generates the processed dataset.
+The build plan includes seller/category drill-through pages, a category report-page tooltip, revenue data bars, and rule-based colors for late delivery and review scores. Detailed field mappings, visual setup, and click-by-click steps are in [`docs/powerbi_report_build.md`](docs/powerbi_report_build.md).
 
-Output:
+### Row-level security and data verification
 
-```text
-data/processed/sales_clean.csv
-```
+Seller-state RLS is **not implemented or tested yet**. Seller state maps directly to order-item rows, but orders, payments, and reviews have no seller key. Do not treat a seller-state slicer as security. Define and test the order-level access rule before exposing those facts to the role.
 
-Cleaning report:
+Compare Power BI revenue with `SUM(dw.fact_order_items.price)`, freight with `SUM(dw.fact_order_items.freight_value)`, payment value with `SUM(dw.fact_payments.payment_value)`, orders with `COUNT(*) FROM dw.fact_orders`, and average review score with `AVG(dw.fact_reviews.review_score)`. The temporary PostgreSQL 16.15 run passed 34 SQL checks; saved results are under `data/profile/postgres_*`.
 
-```text
-data/profile/cleaning_report.json
-```
+### PBIX and screenshots status
 
-Main result:
+The actual OrderFlow PBIX has **not** been built because Power BI Desktop is unavailable in this working environment. No OrderFlow report screenshots are available yet. After building and validating the report, add genuine captures to `docs/screenshots/` for Sales Overview, Delivery and Reviews, Product and Seller Details, and the seller-state RLS test. Do not use the legacy `powerbi/Sales_Analytics.pbix` or `docs/powerbi_dashboard.png` as Olist report evidence.
 
-```text
-5,000,000 raw rows
-        ↓
-2,097,152 final rows
-```
+Publishing, licensing, gateway, and scheduled refresh steps are conditional on your Power BI license and PostgreSQL network setup; see [`docs/publishing_refresh.md`](docs/publishing_refresh.md).
 
----
+## Verified findings
 
-## 3. Validation
+Read [`docs/findings.md`](docs/findings.md) for five source-data findings and bounded recommendations. They were computed from the CSVs and reproduced by `10_findings_queries.sql` on the temporary PostgreSQL instance; they are not Power BI report output.
 
-Script:
+## Interview practice
 
-```text
-python/03_validate.py
-```
+[`docs/interview_questions.md`](docs/interview_questions.md) contains 15 project-specific questions and answers.
 
-The validation stage verifies the cleaned dataset before loading it into SQL Server.
+## Data dictionary
 
-The validation includes checks for:
+[`docs/data_dictionary.md`](docs/data_dictionary.md) documents each source table's grain, keys, fields, and warehouse mapping.
 
-* row count;
-* `Order_ID` uniqueness;
-* NULL values;
-* expected structure;
-* valid values;
-* final grain.
+## Needs completion on a PostgreSQL and Power BI Desktop setup
 
-Output:
-
-```text
-data/profile/validation_report.json
-```
-
-Final status:
-
-```text
-PASS
-```
-
----
-
-# SQL Server Data Warehouse
-
-Database:
-
-```text
-SalesDataEngineering
-```
-
-The database is organized into two main schemas:
-
-```text
-stg
-dw
-```
-
-### Staging Layer
-
-The staging table is:
-
-```text
-stg.sales
-```
-
-The processed CSV is loaded into this table before dimensional transformation.
-
-### Data Warehouse Layer
-
-The warehouse uses a Kimball-style star schema.
-
-The final dimensions are:
-
-```text
-dw.DimDate
-dw.DimGeography
-dw.DimItem
-dw.DimSalesOrder
-```
-
-The central fact table is:
-
-```text
-dw.FactSales
-```
-
----
-
-# Kimball Star Schema
-
-The final model is:
-
-```text
-                    DimDate
-                   /       \
-                  /         \
-         OrderDateKey     ShipDateKey
-                \             /
-                 \           /
-                  ┌─────────┐
-DimGeography ────►│FactSales│◄──── DimItem
-                  └─────────┘
-                       ▲
-                       │
-                 DimSalesOrder
-```
-
-## DimDate
-
-Contains calendar attributes used for both order-date and ship-date analysis.
-
-The same dimension is used as a role-playing dimension:
-
-```text
-Order_Date → OrderDateKey
-Ship_Date  → ShipDateKey
-```
-
-## DimGeography
-
-Contains:
-
-```text
-GeographyKey
-Region
-Country
-```
-
-The dimension contains 185 unique `Region + Country` combinations.
-
-## DimItem
-
-Contains:
-
-```text
-ItemKey
-Item_Type
-Unit_Price
-Unit_Cost
-```
-
-The source analysis established that:
-
-```text
-Item_Type → Unit_Price
-Item_Type → Unit_Cost
-```
-
-Therefore, `Unit_Price` and `Unit_Cost` are stored in `DimItem` rather than duplicated in `FactSales`.
-
-## DimSalesOrder
-
-Contains:
-
-```text
-SalesOrderKey
-Sales_Channel
-Order_Priority
-```
-
-This is implemented as a junk dimension combining the two low-cardinality attributes.
-
-## FactSales
-
-The final grain is:
-
-> One row represents one unique sales transaction identified by `Order_ID` for one `Item_Type`.
-
-The fact table contains:
-
-```text
-SalesKey
-Order_ID
-OrderDateKey
-ShipDateKey
-GeographyKey
-ItemKey
-SalesOrderKey
-Units_Sold
-Total_Revenue
-Total_Cost
-Total_Profit
-```
-
-`Order_ID` is retained as a degenerate dimension.
-
----
-
-# Data Quality
-
-The pipeline includes validation at both the Python and SQL Server stages.
-
-The final SQL Server checks include:
-
-* row count;
-* unique `Order_ID`;
-* NULL checks;
-* dimension lookups;
-* quantity validation;
-* revenue reconciliation;
-* cost reconciliation;
-* profit reconciliation;
-* `Unit_Cost <= Unit_Price`;
-* `Ship_Date >= Order_Date`.
-
-All final data quality checks passed.
-
-Detailed documentation:
-
-```text
-docs/data_quality.md
-```
-
----
-
-# Power BI Dashboard
-
-Power BI is connected to the dimensional warehouse.
-
-The dashboard uses:
-
-```text
-DimDate
-DimGeography
-DimItem
-DimSalesOrder
-FactSales
-```
-
-The staging table is not used by the final dashboard.
-
-## Dashboard
-
-The dashboard is titled:
-
-**Sales Data Analytics Dashboard**
-
-Subtitle:
-
-**Sales performance, profitability and transaction analysis**
-
-### KPI Cards
-
-* Total Units Sold
-* Total Revenue
-* Total Profit
-* Profit Margin
-
-### Visualizations
-
-* Revenue & Transactions Over Time
-* Top 5 Item Types by Revenue
-* Top 5 Item Types by Profit
-* Revenue Share by Region
-* Profit by Sales Channel
-
-### Filters
-
-* Calendar Year
-* Region
-* Item Type
-* Sales Channel
-
-A **Reset Filters** button using a Power BI bookmark returns the dashboard to its default filter state.
-
----
-
-## DAX Measures
-
-The dashboard uses measures including:
-
-```text
-Total Units Sold
-Total Revenue
-Total Cost
-Total Profit
-Total Transactions
-Profit Margin
-Average Transaction Value
-```
-
-Power BI totals were validated against the SQL Server `FactSales` table.
-
----
-
-# Key Results
-
-The final validated warehouse contains:
-
-```text
-FactSales rows:
-2,097,152
-
-Unique Order_ID:
-2,097,152
-
-Total Units Sold:
-10,486,803,584
-
-Total Revenue:
-2,791,312,901,134.26
-
-Total Cost:
-1,967,789,425,867.73
-
-Total Profit:
-823,523,475,266.53
-
-Profit Margin:
-29.50%
-```
-
-The main transformation can therefore be summarized as:
-
-```text
-5M raw rows
-      ↓
-Exact duplicate removal
-      ↓
-2.1M validated transactions
-      ↓
-SQL Server Data Warehouse
-      ↓
-Kimball Star Schema
-      ↓
-Power BI Analytics
-```
-
----
-
-# Project Structure
-
-```text
-sales-data-engineering-pipeline/
-│
-├── data/
-│   ├── raw/
-│   │   └── README.md
-│   │
-│   ├── processed/
-│   │   └── README.md
-│   │
-│   └── profile/
-│       ├── cleaning_report.json
-│       ├── profile_report.json
-│       └── validation_report.json
-│
-├── docs/
-│   ├── architecture.md
-│   ├── data_dictionary.md
-│   ├── data_quality.md
-│   ├── powerbi_dashboard.png
-│   └── star_schema.png
-│
-├── powerbi/
-│   └── Sales_Analytics.pbix
-│
-├── python/
-│   ├── 01_profile.py
-│   ├── 02_clean_transform.py
-│   └── 03_validate.py
-│
-├── sql/
-│   ├── 01_create_database.sql
-│   ├── 02_create_schemas.sql
-│   ├── 03_create_staging.sql
-│   ├── 04_load_staging.sql
-│   ├── 05_create_dimensions.sql
-│   ├── 06_create_fact.sql
-│   ├── 07_load_dimensions.sql
-│   ├── 08_load_fact.sql
-│   └── 09_data_quality_checks.sql
-│
-├── .gitignore
-├── README.md
-└── requirements.txt
-```
-
-The large CSV files are intentionally excluded from the GitHub repository.
-
----
-
-# How to Run
-
-## 1. Clone the repository
-
-```text
-git clone <repository-url>
-cd sales-data-engineering-pipeline
-```
-
-## 2. Install Python dependencies
-
-Create a virtual environment if desired:
-
-```text
-python -m venv .venv
-```
-
-Activate it on Windows:
-
-```text
-.venv\Scripts\activate
-```
-
-Install dependencies:
-
-```text
-pip install -r requirements.txt
-```
-
-## 3. Add the raw dataset
-
-Place the original dataset at:
-
-```text
-data/raw/sales_5000000.csv
-```
-
-The dataset is not included in GitHub because of its large size.
-
-## 4. Run Python profiling
-
-```text
-python python/01_profile.py
-```
-
-## 5. Run cleaning and transformation
-
-```text
-python python/02_clean_transform.py
-```
-
-This generates:
-
-```text
-data/processed/sales_clean.csv
-```
-
-## 6. Run Python validation
-
-```text
-python python/03_validate.py
-```
-
-The expected result is:
-
-```text
-FINAL STATUS = PASS
-```
-
-## 7. Create the SQL Server database
-
-Run the SQL scripts in order:
-
-```text
-sql/01_create_database.sql
-sql/02_create_schemas.sql
-sql/03_create_staging.sql
-```
-
-## 8. Load staging
-
-Run:
-
-```text
-sql/04_load_staging.sql
-```
-
-The processed dataset should contain:
-
-```text
-2,097,152 rows
-```
-
-## 9. Create the dimensional model
-
-Run:
-
-```text
-sql/05_create_dimensions.sql
-sql/06_create_fact.sql
-```
-
-## 10. Load dimensions
-
-Run:
-
-```text
-sql/07_load_dimensions.sql
-```
-
-The expected dimension row counts are approximately:
-
-```text
-DimDate        = 3,956
-DimGeography   = 185
-DimItem        = 12
-DimSalesOrder  = 8
-```
-
-## 11. Load the fact table
-
-Run:
-
-```text
-sql/08_load_fact.sql
-```
-
-Expected result:
-
-```text
-FactSales = 2,097,152 rows
-```
-
-## 12. Run data quality checks
-
-Run:
-
-```text
-sql/09_data_quality_checks.sql
-```
-
-All final checks should return:
-
-```text
-PASS
-```
-
-## 13. Open the Power BI report
-
-Open:
-
-```text
-powerbi/Sales_Analytics.pbix
-```
-
-Connect to the local `SalesDataEngineering` SQL Server database if required by the local environment.
-
----
-
-# Screenshots
-
-## Power BI Dashboard
-
-![Power BI Dashboard](docs/powerbi_dashboard.png)
-
-## Star Schema
-
-![Star Schema](docs/star_schema.png)
-
----
-
-# Documentation
-
-Additional project documentation:
-
-* [Data Dictionary](docs/data_dictionary.md)
-* [Architecture](docs/architecture.md)
-* [Data Quality](docs/data_quality.md)
-
----
-
-# Future Improvements
-
-Potential future improvements include:
-
-* automated pipeline orchestration;
-* incremental data loading;
-* automated scheduled execution;
-* cloud deployment;
-* automated CI/CD validation;
-* additional Power BI analytical pages;
-* monitoring and alerting;
-* larger-scale production data ingestion.
-
-These improvements are outside the current project scope.
-
----
-
-# Project Goal
-
-This project was developed as a portfolio project for **Data Engineer Internship / Junior Data Engineer** roles.
-
-It demonstrates practical experience with:
-
-```text
-Python / Pandas
-SQL Server
-SQL
-ETL
-Data Cleaning
-Data Validation
-Data Quality
-Kimball Dimensional Modeling
-Star Schema
-Power BI
-DAX
-Git / GitHub
-```
-
-The project demonstrates the complete flow from raw data ingestion to analytical reporting.
+1. Run the verified pipeline on the persistent PostgreSQL instance and confirm the results match the temporary run.
+2. Load the warehouse in Power BI Desktop, mark `DimDate`, create and validate measures.
+3. Build the pages, drill-through, tooltip, and seller-state RLS role; test role behavior, especially order-level facts without seller keys.
+4. Compare key Power BI totals with PostgreSQL and save genuine report screenshots.
+5. Verify Power BI licensing, gateway/network configuration, credentials, and refresh policy before documenting publish/scheduled refresh as available.

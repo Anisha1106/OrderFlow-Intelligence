@@ -1,0 +1,35 @@
+{
+  "database": "orderflow_intelligence",
+  "engine": "PostgreSQL 16.15 (Homebrew) on aarch64-apple-darwin25.6.0, compiled by Apple clang version 21.0.0 (clang-2100.1.1.101), 64-bit",
+  "run_scope": "Temporary PostgreSQL cluster under /private/tmp, local Unix socket, no TCP listener; loaded from project processed CSVs.",
+  "data_quality_checks": {
+    "passed": 34,
+    "failed": 0,
+    "status": "PASS"
+  },
+  "date_dimension": {
+    "rows": 800,
+    "min_date": "2016-09-04",
+    "max_date": "2018-11-12"
+  },
+  "reconciled_totals": {
+    "item_price_brl": "13591643.70",
+    "freight_brl": "2251909.54",
+    "payment_value_brl": "16008872.12"
+  },
+  "source_counts": {
+    "orders": 99441,
+    "order_items": 112650,
+    "payments": 103886,
+    "reviews": 99224,
+    "customers": 99441,
+    "products": 32951,
+    "sellers": 3095,
+    "geolocation": 738332,
+    "category_translation": 71
+  },
+  "evidence_files": [
+    "data/profile/postgres_dq_results.txt",
+    "data/profile/postgres_findings_results.txt"
+  ]
+}

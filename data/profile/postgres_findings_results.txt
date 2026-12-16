@@ -1,0 +1,64 @@
+       category        | item_revenue | revenue_share_pct 
+-----------------------+--------------+-------------------
+ health_beauty         |   1258681.34 |              9.26
+ watches_gifts         |   1205005.68 |              8.87
+ bed_bath_table        |   1036988.68 |              7.63
+ sports_leisure        |    988048.97 |              7.27
+ computers_accessories |    911954.32 |              6.71
+ furniture_decor       |    729762.49 |              5.37
+ cool_stuff            |    635290.85 |              4.67
+ housewares            |    632248.66 |              4.65
+ auto                  |    592720.11 |              4.36
+ garden_tools          |    485256.46 |              3.57
+(10 rows)
+
+ delivered_orders_with_estimate | late_orders | late_rate_pct 
+--------------------------------+-------------+---------------
+                          96476 |        7827 |          8.11
+(1 row)
+
+ delivery_result | orders_with_reviews | review_rows | mean_of_order_average_scores 
+-----------------+---------------------+-------------+------------------------------
+ Late            |                7662 |        7701 |       2.56656225528582615505
+ On time         |               88168 |       88658 |       4.29415056105011644436
+(2 rows)
+
+ seller_state | item_revenue | revenue_share_pct 
+--------------+--------------+-------------------
+ SP           |   8753396.21 |             64.40
+ PR           |   1261887.21 |              9.28
+ MG           |   1011564.74 |              7.44
+ RJ           |    843984.22 |              6.21
+ SC           |    632426.07 |              4.65
+ RS           |    378559.54 |              2.79
+ BA           |    285561.56 |              2.10
+ DF           |     97749.48 |              0.72
+ PE           |     91493.85 |              0.67
+ GO           |     66399.21 |              0.49
+ ES           |     47689.61 |              0.35
+ MA           |     36408.95 |              0.27
+ CE           |     20240.64 |              0.15
+ PB           |     17095.00 |              0.13
+ MT           |     17070.72 |              0.13
+ RN           |      9992.60 |              0.07
+ MS           |      8551.69 |              0.06
+ RO           |      4762.20 |              0.04
+ PI           |      2522.00 |              0.02
+ SE           |      1606.20 |              0.01
+ PA           |      1238.00 |              0.01
+ AM           |      1177.00 |              0.01
+ AC           |       267.00 |              0.00
+(23 rows)
+
+ customer_identities | repeat_identities | repeat_identity_pct | orders_from_repeat_identities 
+---------------------+-------------------+---------------------+-------------------------------
+               96096 |              2997 |                3.12 |                          6342
+(1 row)
+
+ measure_name  | source_rows |   amount    
+---------------+-------------+-------------
+ Payment value |      103886 | 16008872.12
+ Item price    |      112650 | 13591643.70
+ Freight       |      112650 |  2251909.54
+(3 rows)
+

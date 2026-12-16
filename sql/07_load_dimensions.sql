@@ -1,161 +1,40 @@
-USE SalesDataEngineering;
-GO
+/* Full refresh: facts are deleted first so dimension foreign keys remain valid. */
+DELETE FROM dw.fact_reviews;
+DELETE FROM dw.fact_payments;
+DELETE FROM dw.fact_order_items;
+DELETE FROM dw.fact_orders;
+DELETE FROM dw.dim_product;
+DELETE FROM dw.dim_seller;
+DELETE FROM dw.dim_customer;
+DELETE FROM dw.dim_date;
+ALTER TABLE dw.dim_product ALTER COLUMN product_key RESTART WITH 1;
+ALTER TABLE dw.dim_seller ALTER COLUMN seller_key RESTART WITH 1;
+ALTER TABLE dw.dim_customer ALTER COLUMN customer_key RESTART WITH 1;
+ALTER TABLE dw.fact_orders ALTER COLUMN order_key RESTART WITH 1;
+ALTER TABLE dw.fact_order_items ALTER COLUMN order_item_key RESTART WITH 1;
+ALTER TABLE dw.fact_payments ALTER COLUMN payment_key RESTART WITH 1;
+ALTER TABLE dw.fact_reviews ALTER COLUMN review_key RESTART WITH 1;
 
-/* =========================================================
-   1. DimDate
-   Covers both Order_Date and Ship_Date
-   ========================================================= */
+INSERT INTO dw.dim_customer(customer_id,customer_unique_id,zip_code_prefix,city,state)
+SELECT customer_id,customer_unique_id,customer_zip_code_prefix,customer_city,customer_state FROM stg.customers;
+INSERT INTO dw.dim_seller(seller_id,zip_code_prefix,city,state)
+SELECT seller_id,seller_zip_code_prefix,seller_city,seller_state FROM stg.sellers;
+INSERT INTO dw.dim_product(product_id,category_name,category_english,weight_g,length_cm,height_cm,width_cm,photos_qty)
+SELECT p.product_id,NULLIF(p.product_category_name,''),NULLIF(t.product_category_name_english,''),
+       NULLIF(p.product_weight_g,'')::numeric,NULLIF(p.product_length_cm,'')::numeric,
+       NULLIF(p.product_height_cm,'')::numeric,NULLIF(p.product_width_cm,'')::numeric,
+       NULLIF(p.product_photos_qty,'')::integer
+FROM stg.products p LEFT JOIN stg.category_translation t USING(product_category_name);
 
-SET LANGUAGE English;
-GO
-
-;WITH DateRange AS
-(
-    SELECT
-        MIN(MinDate) AS StartDate,
-        MAX(MaxDate) AS EndDate
-    FROM
-    (
-        SELECT
-            MIN(Order_Date) AS MinDate,
-            MAX(Order_Date) AS MaxDate
-        FROM stg.sales
-
-        UNION ALL
-
-        SELECT
-            MIN(Ship_Date) AS MinDate,
-            MAX(Ship_Date) AS MaxDate
-        FROM stg.sales
-    ) AS Dates
-),
-CalendarDates AS
-(
-    SELECT
-        StartDate AS FullDate,
-        EndDate
-    FROM DateRange
-
-    UNION ALL
-
-    SELECT
-        DATEADD(DAY, 1, FullDate),
-        EndDate
-    FROM CalendarDates
-    WHERE FullDate < EndDate
-)
-INSERT INTO dw.DimDate
-(
-    DateKey,
-    FullDate,
-    CalendarYear,
-    QuarterNumber,
-    MonthNumber,
-    MonthName,
-    DayOfMonth,
-    DayOfWeekNumber,
-    DayOfWeekName
-)
-SELECT
-    CONVERT(INT, CONVERT(CHAR(8), FullDate, 112)) AS DateKey,
-    FullDate,
-    YEAR(FullDate) AS CalendarYear,
-    DATEPART(QUARTER, FullDate) AS QuarterNumber,
-    MONTH(FullDate) AS MonthNumber,
-    DATENAME(MONTH, FullDate) AS MonthName,
-    DAY(FullDate) AS DayOfMonth,
-    DATEPART(WEEKDAY, FullDate) AS DayOfWeekNumber,
-    DATENAME(WEEKDAY, FullDate) AS DayOfWeekName
-FROM CalendarDates
-OPTION (MAXRECURSION 0);
-GO
-
-
-/* =========================================================
-   2. DimGeography
-   ========================================================= */
-
-INSERT INTO dw.DimGeography
-(
-    Region,
-    Country
-)
-SELECT DISTINCT
-    Region,
-    Country
-FROM stg.sales;
-GO
-
-
-/* =========================================================
-   3. DimItem
-   Item_Type uniquely determines Unit_Price and Unit_Cost
-   ========================================================= */
-
-INSERT INTO dw.DimItem
-(
-    Item_Type,
-    Unit_Price,
-    Unit_Cost
-)
-SELECT
-    Item_Type,
-    MAX(Unit_Price) AS Unit_Price,
-    MAX(Unit_Cost) AS Unit_Cost
-FROM stg.sales
-GROUP BY Item_Type;
-GO
-
-
-/* =========================================================
-   4. DimSalesOrder
-   Junk dimension:
-   Sales_Channel + Order_Priority
-   ========================================================= */
-
-INSERT INTO dw.DimSalesOrder
-(
-    Sales_Channel,
-    Order_Priority
-)
-SELECT DISTINCT
-    Sales_Channel,
-    Order_Priority
-FROM stg.sales;
-GO
-
-
-/* =========================================================
-   5. Load summary
-   ========================================================= */
-
-SELECT
-    'DimDate' AS Dimension_Name,
-    COUNT(*) AS Row_Count
-FROM dw.DimDate
-
-UNION ALL
-
-SELECT
-    'DimGeography',
-    COUNT(*)
-FROM dw.DimGeography
-
-UNION ALL
-
-SELECT
-    'DimItem',
-    COUNT(*)
-FROM dw.DimItem
-
-UNION ALL
-
-SELECT
-    'DimSalesOrder',
-    COUNT(*)
-FROM dw.DimSalesOrder;
-GO
-
-
-PRINT 'All dimensions loaded successfully.';
-GO
+WITH date_values AS (
+  SELECT NULLIF(order_purchase_timestamp,'')::timestamp::date d FROM stg.orders
+  UNION ALL SELECT NULLIF(order_delivered_customer_date,'')::timestamp::date FROM stg.orders
+  UNION ALL SELECT NULLIF(order_estimated_delivery_date,'')::timestamp::date FROM stg.orders
+  UNION ALL SELECT NULLIF(review_creation_date,'')::timestamp::date FROM stg.reviews
+), bounds AS (SELECT min(d) start_date,max(d) end_date FROM date_values WHERE d IS NOT NULL)
+INSERT INTO dw.dim_date(date_key,full_date,calendar_year,quarter_number,month_number,month_name,day_of_month,day_of_week_number,day_of_week_name)
+SELECT to_char(d::date,'YYYYMMDD')::integer,d::date,
+       extract(year FROM d)::smallint,extract(quarter FROM d)::smallint,
+       extract(month FROM d)::smallint,to_char(d,'FMMonth'),extract(day FROM d)::smallint,
+       extract(isodow FROM d)::smallint,to_char(d,'FMDay')
+FROM bounds,generate_series(start_date,end_date,interval '1 day') AS d;

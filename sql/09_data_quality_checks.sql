@@ -1,292 +1,51 @@
-USE SalesDataEngineering;
-GO
+/* Run after the full load. Raises an exception if a blocking check fails. */
+CREATE TEMP TABLE dq_checks(
+  check_name text, status text, actual_value numeric, expected_value numeric, details text
+) ON COMMIT PRESERVE ROWS;
 
+INSERT INTO dq_checks SELECT 'Stage customers rows',CASE WHEN count(*)=99441 THEN 'PASS' ELSE 'FAIL' END,count(*),99441,NULL FROM stg.customers;
+INSERT INTO dq_checks SELECT 'Stage orders rows',CASE WHEN count(*)=99441 THEN 'PASS' ELSE 'FAIL' END,count(*),99441,NULL FROM stg.orders;
+INSERT INTO dq_checks SELECT 'Stage order items rows',CASE WHEN count(*)=112650 THEN 'PASS' ELSE 'FAIL' END,count(*),112650,NULL FROM stg.order_items;
+INSERT INTO dq_checks SELECT 'Stage payments rows',CASE WHEN count(*)=103886 THEN 'PASS' ELSE 'FAIL' END,count(*),103886,NULL FROM stg.payments;
+INSERT INTO dq_checks SELECT 'Stage reviews rows',CASE WHEN count(*)=99224 THEN 'PASS' ELSE 'FAIL' END,count(*),99224,NULL FROM stg.reviews;
+INSERT INTO dq_checks SELECT 'Stage products rows',CASE WHEN count(*)=32951 THEN 'PASS' ELSE 'FAIL' END,count(*),32951,NULL FROM stg.products;
+INSERT INTO dq_checks SELECT 'Stage sellers rows',CASE WHEN count(*)=3095 THEN 'PASS' ELSE 'FAIL' END,count(*),3095,NULL FROM stg.sellers;
+INSERT INTO dq_checks SELECT 'Stage geolocation full-row dedupe rows',CASE WHEN count(*)=738332 THEN 'PASS' ELSE 'FAIL' END,count(*),738332,NULL FROM stg.geolocation;
+INSERT INTO dq_checks SELECT 'Stage category translation rows',CASE WHEN count(*)=71 THEN 'PASS' ELSE 'FAIL' END,count(*),71,NULL FROM stg.category_translation;
 
-/* =========================================================
-   1. Row count
-   FactSales must contain the same number of rows as staging.
-   ========================================================= */
+INSERT INTO dq_checks SELECT 'Fact orders rows',CASE WHEN count(*)=99441 THEN 'PASS' ELSE 'FAIL' END,count(*),99441,NULL FROM dw.fact_orders;
+INSERT INTO dq_checks SELECT 'Fact order items rows',CASE WHEN count(*)=112650 THEN 'PASS' ELSE 'FAIL' END,count(*),112650,NULL FROM dw.fact_order_items;
+INSERT INTO dq_checks SELECT 'Fact payments rows',CASE WHEN count(*)=103886 THEN 'PASS' ELSE 'FAIL' END,count(*),103886,NULL FROM dw.fact_payments;
+INSERT INTO dq_checks SELECT 'Fact reviews rows retained',CASE WHEN count(*)=(SELECT count(*) FROM stg.reviews) THEN 'PASS' ELSE 'FAIL' END,count(*),(SELECT count(*) FROM stg.reviews),'Review ID is not unique alone' FROM dw.fact_reviews;
+INSERT INTO dq_checks SELECT 'Customer dimension rows',CASE WHEN count(*)=99441 THEN 'PASS' ELSE 'FAIL' END,count(*),99441,NULL FROM dw.dim_customer;
+INSERT INTO dq_checks SELECT 'Seller dimension rows',CASE WHEN count(*)=3095 THEN 'PASS' ELSE 'FAIL' END,count(*),3095,NULL FROM dw.dim_seller;
+INSERT INTO dq_checks SELECT 'Product dimension rows',CASE WHEN count(*)=32951 THEN 'PASS' ELSE 'FAIL' END,count(*),32951,NULL FROM dw.dim_product;
 
-SELECT
-    'Row count' AS Check_Name,
-    CASE
-        WHEN COUNT(*) = (SELECT COUNT(*) FROM stg.sales)
-        THEN 'PASS'
-        ELSE 'FAIL'
-    END AS Status,
-    COUNT(*) AS Fact_Row_Count,
-    (SELECT COUNT(*) FROM stg.sales) AS Staging_Row_Count
-FROM dw.FactSales;
-GO
+INSERT INTO dq_checks SELECT 'Order ID unique',CASE WHEN count(*)=0 THEN 'PASS' ELSE 'FAIL' END,count(*),0,NULL FROM (SELECT order_id FROM stg.orders GROUP BY order_id HAVING count(*)>1) q;
+INSERT INTO dq_checks SELECT 'Customer ID unique in orders',CASE WHEN count(*)=0 THEN 'PASS' ELSE 'FAIL' END,count(*),0,NULL FROM (SELECT customer_id FROM stg.orders GROUP BY customer_id HAVING count(*)>1) q;
+INSERT INTO dq_checks SELECT 'Order item composite key unique',CASE WHEN count(*)=0 THEN 'PASS' ELSE 'FAIL' END,count(*),0,NULL FROM (SELECT order_id,order_item_id FROM stg.order_items GROUP BY order_id,order_item_id HAVING count(*)>1) q;
+INSERT INTO dq_checks SELECT 'Payment composite key unique',CASE WHEN count(*)=0 THEN 'PASS' ELSE 'FAIL' END,count(*),0,NULL FROM (SELECT order_id,payment_sequential FROM stg.payments GROUP BY order_id,payment_sequential HAVING count(*)>1) q;
+INSERT INTO dq_checks SELECT 'Review compound key unique',CASE WHEN count(*)=0 THEN 'PASS' ELSE 'FAIL' END,count(*),0,NULL FROM (SELECT review_id,order_id FROM stg.reviews GROUP BY review_id,order_id HAVING count(*)>1) q;
+INSERT INTO dq_checks SELECT 'Translation category unique',CASE WHEN count(*)=0 THEN 'PASS' ELSE 'FAIL' END,count(*),0,NULL FROM (SELECT product_category_name FROM stg.category_translation GROUP BY product_category_name HAVING count(*)>1) q;
+INSERT INTO dq_checks SELECT 'Order customer lookups',CASE WHEN count(*)=0 THEN 'PASS' ELSE 'FAIL' END,count(*),0,NULL FROM stg.orders o LEFT JOIN stg.customers c USING(customer_id) WHERE c.customer_id IS NULL;
+INSERT INTO dq_checks SELECT 'Item product lookups',CASE WHEN count(*)=0 THEN 'PASS' ELSE 'FAIL' END,count(*),0,NULL FROM stg.order_items i LEFT JOIN stg.products p USING(product_id) WHERE p.product_id IS NULL;
+INSERT INTO dq_checks SELECT 'Item seller lookups',CASE WHEN count(*)=0 THEN 'PASS' ELSE 'FAIL' END,count(*),0,NULL FROM stg.order_items i LEFT JOIN stg.sellers s USING(seller_id) WHERE s.seller_id IS NULL;
+INSERT INTO dq_checks SELECT 'Child order lookups',CASE WHEN count(*)=0 THEN 'PASS' ELSE 'FAIL' END,count(*),0,NULL FROM (SELECT order_id FROM stg.order_items UNION ALL SELECT order_id FROM stg.payments UNION ALL SELECT order_id FROM stg.reviews) x LEFT JOIN stg.orders o USING(order_id) WHERE o.order_id IS NULL;
 
+INSERT INTO dq_checks SELECT 'Review score range',CASE WHEN count(*)=0 THEN 'PASS' ELSE 'FAIL' END,count(*),0,NULL FROM dw.fact_reviews WHERE review_score NOT BETWEEN 1 AND 5;
+INSERT INTO dq_checks SELECT 'Negative item values',CASE WHEN count(*)=0 THEN 'PASS' ELSE 'FAIL' END,count(*),0,NULL FROM dw.fact_order_items WHERE price<0 OR freight_value<0;
+INSERT INTO dq_checks SELECT 'Negative payment value',CASE WHEN count(*)=0 THEN 'PASS' ELSE 'FAIL' END,count(*),0,NULL FROM dw.fact_payments WHERE payment_value<0;
+INSERT INTO dq_checks SELECT 'Delivered before purchase',CASE WHEN count(*)=0 THEN 'PASS' ELSE 'FAIL' END,count(*),0,NULL FROM dw.fact_orders WHERE delivered_timestamp<purchase_timestamp;
+INSERT INTO dq_checks SELECT 'Estimate before purchase',CASE WHEN count(*)=0 THEN 'PASS' ELSE 'FAIL' END,count(*),0,NULL FROM dw.fact_orders WHERE estimated_delivery_timestamp<purchase_timestamp;
 
-/* =========================================================
-   2. Unique Order_ID
-   ========================================================= */
+INSERT INTO dq_checks SELECT 'Item price reconciles',CASE WHEN abs((SELECT coalesce(sum(price),0) FROM dw.fact_order_items)-(SELECT coalesce(sum(price::numeric),0) FROM stg.order_items))<0.01 THEN 'PASS' ELSE 'FAIL' END,(SELECT coalesce(sum(price),0) FROM dw.fact_order_items),(SELECT coalesce(sum(price::numeric),0) FROM stg.order_items),NULL;
+INSERT INTO dq_checks SELECT 'Freight reconciles',CASE WHEN abs((SELECT coalesce(sum(freight_value),0) FROM dw.fact_order_items)-(SELECT coalesce(sum(freight_value::numeric),0) FROM stg.order_items))<0.01 THEN 'PASS' ELSE 'FAIL' END,(SELECT coalesce(sum(freight_value),0) FROM dw.fact_order_items),(SELECT coalesce(sum(freight_value::numeric),0) FROM stg.order_items),NULL;
+INSERT INTO dq_checks SELECT 'Payment reconciles',CASE WHEN abs((SELECT coalesce(sum(payment_value),0) FROM dw.fact_payments)-(SELECT coalesce(sum(payment_value::numeric),0) FROM stg.payments))<0.01 THEN 'PASS' ELSE 'FAIL' END,(SELECT coalesce(sum(payment_value),0) FROM dw.fact_payments),(SELECT coalesce(sum(payment_value::numeric),0) FROM stg.payments),NULL;
 
-SELECT
-    'Unique Order_ID' AS Check_Name,
-    CASE
-        WHEN COUNT(*) = COUNT(DISTINCT Order_ID)
-        THEN 'PASS'
-        ELSE 'FAIL'
-    END AS Status,
-    COUNT(*) AS Total_Rows,
-    COUNT(DISTINCT Order_ID) AS Unique_Order_IDs
-FROM dw.FactSales;
-GO
-
-
-/* =========================================================
-   3. NULL checks
-   ========================================================= */
-
-SELECT
-    'NULL check' AS Check_Name,
-    CASE
-        WHEN COUNT(*) = 0
-        THEN 'PASS'
-        ELSE 'FAIL'
-    END AS Status,
-    COUNT(*) AS Invalid_Rows
-FROM dw.FactSales
-WHERE
-       Order_ID IS NULL
-    OR OrderDateKey IS NULL
-    OR ShipDateKey IS NULL
-    OR GeographyKey IS NULL
-    OR ItemKey IS NULL
-    OR SalesOrderKey IS NULL
-    OR Units_Sold IS NULL
-    OR Total_Revenue IS NULL
-    OR Total_Cost IS NULL
-    OR Total_Profit IS NULL;
-GO
-
-
-/* =========================================================
-   4. Dimension lookup validation
-   Every foreign key in FactSales must match a dimension row.
-   ========================================================= */
-
-SELECT
-    'Dimension lookup' AS Check_Name,
-    CASE
-        WHEN COUNT(*) = 0
-        THEN 'PASS'
-        ELSE 'FAIL'
-    END AS Status,
-    COUNT(*) AS Invalid_Rows
-FROM dw.FactSales AS f
-
-LEFT JOIN dw.DimDate AS d_order
-    ON f.OrderDateKey = d_order.DateKey
-
-LEFT JOIN dw.DimDate AS d_ship
-    ON f.ShipDateKey = d_ship.DateKey
-
-LEFT JOIN dw.DimGeography AS g
-    ON f.GeographyKey = g.GeographyKey
-
-LEFT JOIN dw.DimItem AS i
-    ON f.ItemKey = i.ItemKey
-
-LEFT JOIN dw.DimSalesOrder AS so
-    ON f.SalesOrderKey = so.SalesOrderKey
-
-WHERE
-       d_order.DateKey IS NULL
-    OR d_ship.DateKey IS NULL
-    OR g.GeographyKey IS NULL
-    OR i.ItemKey IS NULL
-    OR so.SalesOrderKey IS NULL;
-GO
-
-
-/* =========================================================
-   5. Quantity validation
-   ========================================================= */
-
-SELECT
-    'Quantity validation' AS Check_Name,
-    CASE
-        WHEN COUNT(*) = 0
-        THEN 'PASS'
-        ELSE 'FAIL'
-    END AS Status,
-    COUNT(*) AS Invalid_Rows
-FROM dw.FactSales
-WHERE Units_Sold <= 0;
-GO
-
-
-/* =========================================================
-   6. Revenue reconciliation
-   Total_Revenue = Units_Sold × Unit_Price
-   ========================================================= */
-
-SELECT
-    'Revenue reconciliation' AS Check_Name,
-    CASE
-        WHEN COUNT(*) = 0
-        THEN 'PASS'
-        ELSE 'FAIL'
-    END AS Status,
-    COUNT(*) AS Invalid_Rows
-FROM dw.FactSales AS f
-
-INNER JOIN dw.DimItem AS i
-    ON f.ItemKey = i.ItemKey
-
-WHERE
-    ABS(
-        f.Total_Revenue
-        - (CAST(f.Units_Sold AS DECIMAL(18,2)) * i.Unit_Price)
-    ) > 0.01;
-GO
-
-
-/* =========================================================
-   7. Cost reconciliation
-   Total_Cost = Units_Sold × Unit_Cost
-   ========================================================= */
-
-SELECT
-    'Cost reconciliation' AS Check_Name,
-    CASE
-        WHEN COUNT(*) = 0
-        THEN 'PASS'
-        ELSE 'FAIL'
-    END AS Status,
-    COUNT(*) AS Invalid_Rows
-FROM dw.FactSales AS f
-
-INNER JOIN dw.DimItem AS i
-    ON f.ItemKey = i.ItemKey
-
-WHERE
-    ABS(
-        f.Total_Cost
-        - (CAST(f.Units_Sold AS DECIMAL(18,2)) * i.Unit_Cost)
-    ) > 0.01;
-GO
-
-
-/* =========================================================
-   8. Profit reconciliation
-   Total_Profit = Total_Revenue - Total_Cost
-   ========================================================= */
-
-SELECT
-    'Profit reconciliation' AS Check_Name,
-    CASE
-        WHEN COUNT(*) = 0
-        THEN 'PASS'
-        ELSE 'FAIL'
-    END AS Status,
-    COUNT(*) AS Invalid_Rows
-FROM dw.FactSales
-WHERE
-    ABS(
-        Total_Profit
-        - (Total_Revenue - Total_Cost)
-    ) > 0.01;
-GO
-
-
-/* =========================================================
-   9. Cost <= Price
-   ========================================================= */
-
-SELECT
-    'Cost <= Price' AS Check_Name,
-    CASE
-        WHEN COUNT(*) = 0
-        THEN 'PASS'
-        ELSE 'FAIL'
-    END AS Status,
-    COUNT(*) AS Invalid_Rows
-FROM dw.DimItem
-WHERE Unit_Cost > Unit_Price;
-GO
-
-
-/* =========================================================
-   10. Ship date >= Order date
-   ========================================================= */
-
-SELECT
-    'Ship date validation' AS Check_Name,
-    CASE
-        WHEN COUNT(*) = 0
-        THEN 'PASS'
-        ELSE 'FAIL'
-    END AS Status,
-    COUNT(*) AS Invalid_Rows
-FROM dw.FactSales AS f
-
-INNER JOIN dw.DimDate AS d_order
-    ON f.OrderDateKey = d_order.DateKey
-
-INNER JOIN dw.DimDate AS d_ship
-    ON f.ShipDateKey = d_ship.DateKey
-
-WHERE d_ship.FullDate < d_order.FullDate;
-GO
-
-
-/* =========================================================
-   11. Dimension row counts
-   ========================================================= */
-
-SELECT
-    'DimDate' AS Table_Name,
-    COUNT(*) AS Row_Count
-FROM dw.DimDate
-
-UNION ALL
-
-SELECT
-    'DimGeography',
-    COUNT(*)
-FROM dw.DimGeography
-
-UNION ALL
-
-SELECT
-    'DimItem',
-    COUNT(*)
-FROM dw.DimItem
-
-UNION ALL
-
-SELECT
-    'DimSalesOrder',
-    COUNT(*)
-FROM dw.DimSalesOrder;
-GO
-
-
-/* =========================================================
-   12. Final warehouse summary
-   BIGINT is used for total Units_Sold to avoid INT overflow.
-   ========================================================= */
-
-SELECT
-    COUNT(*) AS Row_Count,
-    COUNT(DISTINCT Order_ID) AS Unique_Order_IDs,
-
-    SUM(
-        CAST(Units_Sold AS BIGINT)
-    ) AS Total_Units_Sold,
-
-    SUM(Total_Revenue) AS Total_Revenue,
-    SUM(Total_Cost) AS Total_Cost,
-    SUM(Total_Profit) AS Total_Profit
-
-FROM dw.FactSales;
-GO
-
-
-PRINT 'Data quality checks completed.';
-GO
+SELECT check_name,status,actual_value,expected_value,details FROM dq_checks ORDER BY (status='FAIL') DESC,check_name;
+DO $$ BEGIN
+  IF EXISTS(SELECT 1 FROM dq_checks WHERE status='FAIL') THEN
+    RAISE EXCEPTION 'One or more OrderFlow data quality checks failed. Review the result set above.';
+  END IF;
+END $$;
+SELECT 'All OrderFlow PostgreSQL data quality checks passed.' AS result;

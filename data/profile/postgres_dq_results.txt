@@ -1,0 +1,79 @@
+CREATE TABLE
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+               check_name               | status | actual_value | expected_value |            details            
+----------------------------------------+--------+--------------+----------------+-------------------------------
+ Child order lookups                    | PASS   |            0 |              0 | 
+ Customer ID unique in orders           | PASS   |            0 |              0 | 
+ Customer dimension rows                | PASS   |        99441 |          99441 | 
+ Delivered before purchase              | PASS   |            0 |              0 | 
+ Estimate before purchase               | PASS   |            0 |              0 | 
+ Fact order items rows                  | PASS   |       112650 |         112650 | 
+ Fact orders rows                       | PASS   |        99441 |          99441 | 
+ Fact payments rows                     | PASS   |       103886 |         103886 | 
+ Fact reviews rows retained             | PASS   |        99224 |          99224 | Review ID is not unique alone
+ Freight reconciles                     | PASS   |   2251909.54 |     2251909.54 | 
+ Item price reconciles                  | PASS   |  13591643.70 |    13591643.70 | 
+ Item product lookups                   | PASS   |            0 |              0 | 
+ Item seller lookups                    | PASS   |            0 |              0 | 
+ Negative item values                   | PASS   |            0 |              0 | 
+ Negative payment value                 | PASS   |            0 |              0 | 
+ Order ID unique                        | PASS   |            0 |              0 | 
+ Order customer lookups                 | PASS   |            0 |              0 | 
+ Order item composite key unique        | PASS   |            0 |              0 | 
+ Payment composite key unique           | PASS   |            0 |              0 | 
+ Payment reconciles                     | PASS   |  16008872.12 |    16008872.12 | 
+ Product dimension rows                 | PASS   |        32951 |          32951 | 
+ Review compound key unique             | PASS   |            0 |              0 | 
+ Review score range                     | PASS   |            0 |              0 | 
+ Seller dimension rows                  | PASS   |         3095 |           3095 | 
+ Stage category translation rows        | PASS   |           71 |             71 | 
+ Stage customers rows                   | PASS   |        99441 |          99441 | 
+ Stage geolocation full-row dedupe rows | PASS   |       738332 |         738332 | 
+ Stage order items rows                 | PASS   |       112650 |         112650 | 
+ Stage orders rows                      | PASS   |        99441 |          99441 | 
+ Stage payments rows                    | PASS   |       103886 |         103886 | 
+ Stage products rows                    | PASS   |        32951 |          32951 | 
+ Stage reviews rows                     | PASS   |        99224 |          99224 | 
+ Stage sellers rows                     | PASS   |         3095 |           3095 | 
+ Translation category unique            | PASS   |            0 |              0 | 
+(34 rows)
+
+DO
+                        result                        
+------------------------------------------------------
+ All OrderFlow PostgreSQL data quality checks passed.
+(1 row)
+

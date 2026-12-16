@@ -1,422 +1,60 @@
-# Data Quality
+# OrderFlow Intelligence — Data Quality
 
-## 1. Overview
+## Cleaning policy
 
-Data quality validation is performed at multiple stages of the pipeline to ensure that the data is structurally correct, logically consistent and suitable for analytical reporting.
+1. Keep the Olist archive files unchanged.
+2. Trim leading/trailing whitespace in each CSV cell; represent blank values as empty fields in processed CSVs.
+3. Parse-check known date and numeric fields without guessing replacements for missing values.
+4. Remove a row only when its complete normalized row matches another row across every column.
+5. Keep source IDs and ZIP prefixes as text.
+6. Preserve separate order-item, payment, and review row grains.
 
-Validation is performed during:
+The cleaning report records **261,831** full-row duplicate records removed from geolocation. No full-row duplicate was found in the other eight tables. Blank optional review text, product attributes, and order timestamps remain missing.
 
-```text
-Python processing
-        ↓
-SQL Server warehouse loading
-        ↓
-Final FactSales validation
-        ↓
-Power BI validation
+## Validation scripts
+
+Run from the repository root:
+
+```bash
+python3 python/01_profile.py
+python3 python/02_clean_transform.py
+python3 python/03_validate.py
 ```
 
-The final SQL Server data quality checks returned:
-
-```text
-PASS
-```
-
----
-
-# 2. Source Data Quality
-
-The raw dataset contains:
-
-```text
-5,000,000 rows
-14 columns
-```
-
-Profiling identified exact duplicate rows.
-
-After removing exact duplicates:
-
-```text
-2,097,152 rows
-```
-
-The cleaned dataset contains:
-
-```text
-2,097,152 unique Order_ID values
-```
-
----
-
-# 3. Data Quality Rules
-
-## Rule 1 — Schema Validation
-
-The source dataset must contain exactly the expected 14 columns.
-
-Expected columns:
-
-```text
-Region
-Country
-Item_Type
-Sales_Channel
-Order_Priority
-Order_Date
-Order_ID
-Ship_Date
-Units_Sold
-Unit_Price
-Unit_Cost
-Total_Revenue
-Total_Cost
-Total_Profit
-```
-
-**Result: PASS**
-
----
-
-## Rule 2 — NULL Validation
-
-The pipeline checks for missing values.
-
-Expected result:
-
-```text
-NULL values = 0
-```
-
-**Result: PASS**
-
----
-
-## Rule 3 — Exact Duplicate Validation
-
-The raw dataset contains exact duplicate rows.
-
-The cleaning process removes these duplicates.
-
-Transformation:
-
-```text
-5,000,000 raw rows
-        ↓
-2,097,152 final rows
-```
-
-**Result: PASS**
-
----
-
-## Rule 4 — Order_ID Uniqueness
-
-The final dataset must contain one unique transaction per `Order_ID`.
-
-Validation:
-
-```text
-Row count:
-2,097,152
-
-Unique Order_ID:
-2,097,152
-```
-
-Therefore:
-
-```text
-Row count = Unique Order_ID count
-```
-
-**Result: PASS**
-
----
-
-## Rule 5 — Units Sold Validation
-
-Every transaction must contain a positive quantity.
-
-Rule:
-
-```text
-Units_Sold > 0
-```
-
-**Result: PASS**
-
----
-
-## Rule 6 — Unit Price Validation
-
-Every item must have a positive selling price.
-
-Rule:
-
-```text
-Unit_Price > 0
-```
-
-**Result: PASS**
-
----
-
-## Rule 7 — Unit Cost Validation
-
-Every item must have a positive cost that does not exceed its selling price.
-
-Rules:
-
-```text
-Unit_Cost > 0
-Unit_Cost <= Unit_Price
-```
-
-**Result: PASS**
-
----
-
-## Rule 8 — Ship Date Validation
-
-The shipping date cannot occur before the order date.
-
-Rule:
-
-```text
-Ship_Date >= Order_Date
-```
-
-Invalid rows found:
-
-```text
-0
-```
-
-**Result: PASS**
-
----
-
-# 4. Financial Reconciliation
-
-The financial calculations are validated against the source data.
-
-## Revenue
-
-Expected calculation:
-
-```text
-Total_Revenue =
-Units_Sold × Unit_Price
-```
-
-Revenue mismatches:
-
-```text
-0
-```
-
-**Result: PASS**
-
----
-
-## Cost
-
-Expected calculation:
-
-```text
-Total_Cost =
-Units_Sold × Unit_Cost
-```
-
-Cost mismatches:
-
-```text
-0
-```
-
-**Result: PASS**
-
----
-
-## Profit
-
-Expected calculation:
-
-```text
-Total_Profit =
-Total_Revenue - Total_Cost
-```
-
-Profit mismatches:
-
-```text
-0
-```
-
-**Result: PASS**
-
----
-
-# 5. Dimension Lookup Validation
-
-The fact table contains foreign keys to the dimensional tables.
-
-The following relationships are validated:
-
-```text
-FactSales.OrderDateKey
-        ↓
-DimDate.DateKey
-
-FactSales.ShipDateKey
-        ↓
-DimDate.DateKey
-
-FactSales.GeographyKey
-        ↓
-DimGeography.GeographyKey
-
-FactSales.ItemKey
-        ↓
-DimItem.ItemKey
-
-FactSales.SalesOrderKey
-        ↓
-DimSalesOrder.SalesOrderKey
-```
-
-Every fact record must resolve to a valid dimension record.
-
-**Result: PASS**
-
----
-
-# 6. Fact Table Validation
-
-Final `FactSales` characteristics:
-
-```text
-Rows:
-2,097,152
-
-Unique Order_ID:
-2,097,152
-```
-
-The final fact table therefore preserves the expected grain:
-
-> One row represents one unique sales transaction identified by `Order_ID` for one `Item_Type`.
-
-**Result: PASS**
-
----
-
-# 7. Final SQL Server Validation
-
-The final aggregate validation produced:
-
-```text
-Row_Count:
-2,097,152
-
-Unique_Order_IDs:
-2,097,152
-
-Total_Units_Sold:
-10,486,803,584
-
-Total_Revenue:
-2,791,312,901,134.26
-
-Total_Cost:
-1,967,789,425,867.73
-
-Total_Profit:
-823,523,475,266.53
-```
-
-The `Units_Sold` aggregation uses:
-
-```sql
-SUM(CAST(Units_Sold AS BIGINT))
-```
-
-to avoid `INT` overflow when aggregating the large dataset.
-
----
-
-# 8. Power BI Validation
-
-The Power BI dashboard was validated against the SQL Server `FactSales` table.
-
-The main KPI values correspond to the SQL Server totals:
-
-```text
-Total Units Sold:
-10,486,803,584
-
-Total Revenue:
-2,791,312,901,134.26
-
-Total Profit:
-823,523,475,266.53
-
-Profit Margin:
-29.50%
-```
-
-Power BI displays some values using abbreviated formatting:
-
-```text
-10bn
-2.79T
-823.52bn
-```
-
-These are display formats and represent the same underlying SQL Server totals.
-
-**Result: PASS**
-
----
-
-# 9. Final Data Quality Summary
-
-| Check                    | Result |
-| ------------------------ | ------ |
-| Schema validation        | PASS   |
-| NULL validation          | PASS   |
-| Exact duplicate handling | PASS   |
-| Unique `Order_ID`        | PASS   |
-| Units validation         | PASS   |
-| Unit price validation    | PASS   |
-| Unit cost validation     | PASS   |
-| Dimension lookups        | PASS   |
-| Revenue reconciliation   | PASS   |
-| Cost reconciliation      | PASS   |
-| Profit reconciliation    | PASS   |
-| Ship date validation     | PASS   |
-| Fact table validation    | PASS   |
-| Power BI validation      | PASS   |
-
----
-
-# 10. Conclusion
-
-The final pipeline passed the defined structural, business-rule and reconciliation checks.
-
-The validated data was successfully transformed from:
-
-```text
-5,000,000 raw rows
-```
-
-into:
-
-```text
-2,097,152 validated transactions
-```
-
-and loaded into the SQL Server dimensional warehouse.
-
-The validated `FactSales` data is then used by Power BI for analytical reporting.
+`03_validate.py` checks expected cleaned row counts, candidate key uniqueness, review compound-key uniqueness, key relationships, purchase timestamps, review score range, and nonnegative payment/item values. Current CSV validation result: **20 passed, 0 failed**. See `data/profile/olist_validation_report.json`.
+
+## Verified cleaned row counts
+
+| Table | Rows |
+|---|---:|
+| Customers | 99,441 |
+| Orders | 99,441 |
+| Order items | 112,650 |
+| Payments | 103,886 |
+| Reviews | 99,224 |
+| Products | 32,951 |
+| Sellers | 3,095 |
+| Geolocation after exact-row deduplication | 738,332 |
+| Category translation | 71 |
+
+## Key and relationship rules
+
+- `customers.customer_id`, `orders.order_id`, `products.product_id`, and `sellers.seller_id` are unique in their respective tables.
+- `orders.customer_id` is unique in this export and references `customers.customer_id`.
+- Order items use (`order_id`, `order_item_id`); payments use (`order_id`, `payment_sequential`).
+- Reviews use source row grain. Neither `review_id` nor `order_id` alone is unique; (`review_id`, `order_id`) is unique in these files.
+- Geolocation ZIP prefix is intentionally nonunique.
+- All item, payment, and review order IDs matched orders; item product and seller IDs matched their dimensions in Python validation.
+
+## PostgreSQL checks
+
+The `sql/run_pipeline.sh` runner executes `sql/09_data_quality_checks.sql` after loading. It checks expected stage/fact counts, business-grain uniqueness, source and dimension lookups, valid score/amount/date rules, and reconciles item price, freight, and payments to same-grain staging totals.
+
+**PostgreSQL validation passed on a temporary local PostgreSQL 16.15 cluster** using a Unix socket and no TCP listener. All **34 SQL checks passed, 0 failed**. The warehouse loaded 99,441 orders, 112,650 order items, 103,886 payments, and 99,224 reviews. `DimDate` contains 800 dates from 2016-09-04 through 2018-11-12. Item price reconciled to **R$13,591,643.70**, freight to **R$2,251,909.54**, and payment value to **R$16,008,872.12**. See [`data/profile/postgres_validation_report.json`](../data/profile/postgres_validation_report.json), [`postgres_dq_results.txt`](../data/profile/postgres_dq_results.txt), and [`postgres_findings_results.txt`](../data/profile/postgres_findings_results.txt). The temporary database is not a persistent user server; rerun the pipeline on the target instance. If source files change, regenerate Python reports and update fixed row-count baselines before checks.
+
+## Known limitations
+
+- Dataset timestamps and date range describe the historical file, not current Olist operations.
+- Missing values are retained; decisions to exclude or impute them require an analytical reason.
+- Seller state cannot directly classify order-level payments or reviews without a business rule.
+- Type conversion and checks passed on PostgreSQL 16.15. Verify again if the target PostgreSQL version or source files differ.

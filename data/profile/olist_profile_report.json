@@ -1,0 +1,271 @@
+{
+  "source_directory": "/Users/anisha/Desktop/sales-data-engineering-pipeline/archive",
+  "tables": {
+    "olist_customers_dataset": {
+      "file": "olist_customers_dataset.csv",
+      "rows": 99441,
+      "columns": [
+        "customer_id",
+        "customer_unique_id",
+        "customer_zip_code_prefix",
+        "customer_city",
+        "customer_state"
+      ],
+      "blank_counts": {},
+      "exact_duplicate_rows": 0,
+      "key_checks": {
+        "customer_id": {
+          "distinct_combinations": 99441,
+          "duplicate_rows_by_key": 0,
+          "unique": true
+        },
+        "customer_unique_id": {
+          "distinct_combinations": 96096,
+          "duplicate_rows_by_key": 3345,
+          "unique": false
+        }
+      },
+      "distinct_counts": {
+        "customer_id": 99441,
+        "customer_unique_id": 96096,
+        "customer_zip_code_prefix": 14994
+      }
+    },
+    "olist_geolocation_dataset": {
+      "file": "olist_geolocation_dataset.csv",
+      "rows": 1000163,
+      "columns": [
+        "geolocation_zip_code_prefix",
+        "geolocation_lat",
+        "geolocation_lng",
+        "geolocation_city",
+        "geolocation_state"
+      ],
+      "blank_counts": {},
+      "exact_duplicate_rows": 261831,
+      "key_checks": {
+        "geolocation_zip_code_prefix": {
+          "distinct_combinations": 19015,
+          "duplicate_rows_by_key": 981148,
+          "unique": false
+        }
+      },
+      "distinct_counts": {
+        "geolocation_zip_code_prefix": 19015
+      }
+    },
+    "olist_order_items_dataset": {
+      "file": "olist_order_items_dataset.csv",
+      "rows": 112650,
+      "columns": [
+        "order_id",
+        "order_item_id",
+        "product_id",
+        "seller_id",
+        "shipping_limit_date",
+        "price",
+        "freight_value"
+      ],
+      "blank_counts": {},
+      "exact_duplicate_rows": 0,
+      "key_checks": {
+        "order_id+order_item_id": {
+          "distinct_combinations": 112650,
+          "duplicate_rows_by_key": 0,
+          "unique": true
+        },
+        "order_id": {
+          "distinct_combinations": 98666,
+          "duplicate_rows_by_key": 13984,
+          "unique": false
+        }
+      },
+      "distinct_counts": {
+        "order_id": 98666,
+        "order_item_id": 21,
+        "product_id": 32951,
+        "seller_id": 3095
+      }
+    },
+    "olist_order_payments_dataset": {
+      "file": "olist_order_payments_dataset.csv",
+      "rows": 103886,
+      "columns": [
+        "order_id",
+        "payment_sequential",
+        "payment_type",
+        "payment_installments",
+        "payment_value"
+      ],
+      "blank_counts": {},
+      "exact_duplicate_rows": 0,
+      "key_checks": {
+        "order_id+payment_sequential": {
+          "distinct_combinations": 103886,
+          "duplicate_rows_by_key": 0,
+          "unique": true
+        },
+        "order_id": {
+          "distinct_combinations": 99440,
+          "duplicate_rows_by_key": 4446,
+          "unique": false
+        }
+      },
+      "distinct_counts": {
+        "order_id": 99440
+      }
+    },
+    "olist_order_reviews_dataset": {
+      "file": "olist_order_reviews_dataset.csv",
+      "rows": 99224,
+      "columns": [
+        "review_id",
+        "order_id",
+        "review_score",
+        "review_comment_title",
+        "review_comment_message",
+        "review_creation_date",
+        "review_answer_timestamp"
+      ],
+      "blank_counts": {
+        "review_comment_title": 87658,
+        "review_comment_message": 58274
+      },
+      "exact_duplicate_rows": 0,
+      "key_checks": {
+        "review_id": {
+          "distinct_combinations": 98410,
+          "duplicate_rows_by_key": 814,
+          "unique": false
+        },
+        "order_id": {
+          "distinct_combinations": 98673,
+          "duplicate_rows_by_key": 551,
+          "unique": false
+        },
+        "review_id+order_id": {
+          "distinct_combinations": 99224,
+          "duplicate_rows_by_key": 0,
+          "unique": true
+        }
+      },
+      "distinct_counts": {
+        "review_id": 98410,
+        "order_id": 98673
+      }
+    },
+    "olist_orders_dataset": {
+      "file": "olist_orders_dataset.csv",
+      "rows": 99441,
+      "columns": [
+        "order_id",
+        "customer_id",
+        "order_status",
+        "order_purchase_timestamp",
+        "order_approved_at",
+        "order_delivered_carrier_date",
+        "order_delivered_customer_date",
+        "order_estimated_delivery_date"
+      ],
+      "blank_counts": {
+        "order_delivered_carrier_date": 1783,
+        "order_delivered_customer_date": 2965,
+        "order_approved_at": 160
+      },
+      "exact_duplicate_rows": 0,
+      "key_checks": {
+        "order_id": {
+          "distinct_combinations": 99441,
+          "duplicate_rows_by_key": 0,
+          "unique": true
+        },
+        "customer_id": {
+          "distinct_combinations": 99441,
+          "duplicate_rows_by_key": 0,
+          "unique": true
+        }
+      },
+      "distinct_counts": {
+        "order_id": 99441,
+        "customer_id": 99441
+      }
+    },
+    "olist_products_dataset": {
+      "file": "olist_products_dataset.csv",
+      "rows": 32951,
+      "columns": [
+        "product_id",
+        "product_category_name",
+        "product_name_lenght",
+        "product_description_lenght",
+        "product_photos_qty",
+        "product_weight_g",
+        "product_length_cm",
+        "product_height_cm",
+        "product_width_cm"
+      ],
+      "blank_counts": {
+        "product_category_name": 610,
+        "product_name_lenght": 610,
+        "product_description_lenght": 610,
+        "product_photos_qty": 610,
+        "product_weight_g": 2,
+        "product_length_cm": 2,
+        "product_height_cm": 2,
+        "product_width_cm": 2
+      },
+      "exact_duplicate_rows": 0,
+      "key_checks": {
+        "product_id": {
+          "distinct_combinations": 32951,
+          "duplicate_rows_by_key": 0,
+          "unique": true
+        }
+      },
+      "distinct_counts": {
+        "product_id": 32951
+      }
+    },
+    "olist_sellers_dataset": {
+      "file": "olist_sellers_dataset.csv",
+      "rows": 3095,
+      "columns": [
+        "seller_id",
+        "seller_zip_code_prefix",
+        "seller_city",
+        "seller_state"
+      ],
+      "blank_counts": {},
+      "exact_duplicate_rows": 0,
+      "key_checks": {
+        "seller_id": {
+          "distinct_combinations": 3095,
+          "duplicate_rows_by_key": 0,
+          "unique": true
+        }
+      },
+      "distinct_counts": {
+        "seller_id": 3095,
+        "seller_zip_code_prefix": 2246
+      }
+    },
+    "product_category_name_translation": {
+      "file": "product_category_name_translation.csv",
+      "rows": 71,
+      "columns": [
+        "product_category_name",
+        "product_category_name_english"
+      ],
+      "blank_counts": {},
+      "exact_duplicate_rows": 0,
+      "key_checks": {
+        "product_category_name": {
+          "distinct_combinations": 71,
+          "duplicate_rows_by_key": 0,
+          "unique": true
+        }
+      },
+      "distinct_counts": {}
+    }
+  }
+}

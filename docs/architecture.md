@@ -1,514 +1,69 @@
-# Data Engineering Pipeline Architecture
+# OrderFlow Intelligence — Architecture
 
-## 1. Overview
+## Data flow
 
-The `sales-data-engineering-pipeline` project implements an end-to-end data engineering pipeline that transforms a large raw CSV dataset into a validated SQL Server dimensional data warehouse and a Power BI analytics dashboard.
-
-The architecture separates the pipeline into distinct processing and analytical layers:
-
-```text
-Raw Data
-   ↓
-Python Processing
-   ↓
-Processed Data
-   ↓
-SQL Server Staging
-   ↓
-Dimensional Data Warehouse
-   ↓
-Data Quality
-   ↓
-Power BI
+```mermaid
+flowchart LR
+    A[Olist source CSVs] --> B[Python profiling]
+    B --> C[Python cleaning<br/>trim, blank handling, exact-row comparison]
+    C --> D[Python pre-load validation]
+    C --> E[Processed CSV tables]
+    E --> F[PostgreSQL staging schema]
+    F --> G[PostgreSQL dimensional loads]
+    G --> H[dw dimensions]
+    G --> I[FactOrders]
+    G --> J[FactOrderItems]
+    G --> K[FactPayments]
+    G --> L[FactReviews]
+    M[SQL data-quality checks] --> F
+    M --> G
+    H --> N[Power BI semantic model]
+    I --> N
+    J --> N
+    K --> N
+    L --> N
+    N --> O[Sales Overview]
+    N --> P[Delivery and Reviews]
+    N --> Q[Product and Seller Details]
 ```
 
----
+## Dimensional model
 
-# 2. End-to-End Architecture
-
-```text
-                         RAW DATA
-                            │
-                            ▼
-                  sales_5000000.csv
-                    5,000,000 rows
-                            │
-                            ▼
-                    PYTHON / PANDAS
-                            │
-             ┌──────────────┼──────────────┐
-             ▼              ▼              ▼
-         Profiling       Cleaning      Validation
-             │              │              │
-             └──────────────┼──────────────┘
-                            ▼
-                  sales_clean.csv
-                  2,097,152 rows
-                            │
-                            ▼
-                  SQL SERVER STAGING
-                            │
-                        stg.sales
-                            │
-                            ▼
-                  DIMENSIONAL MODEL
-                            │
-             ┌──────────────┼──────────────┐
-             ▼              ▼              ▼
-         Dimensions      FactSales      Data Quality
-             │              │              │
-             └──────────────┼──────────────┘
-                            ▼
-                         POWER BI
-                            │
-                            ▼
-                  ANALYTICS DASHBOARD
+```mermaid
+erDiagram
+    DimDate ||--o{ FactOrders : purchase_date
+    DimDate ||--o{ FactOrders : delivered_date_inactive
+    DimDate ||--o{ FactOrderItems : order_date
+    DimDate ||--o{ FactOrderItems : delivery_date_inactive
+    DimDate ||--o{ FactPayments : order_date
+    DimDate ||--o{ FactReviews : order_date
+    DimCustomer ||--o{ FactOrders : customer
+    DimCustomer ||--o{ FactOrderItems : customer
+    DimCustomer ||--o{ FactPayments : customer
+    DimCustomer ||--o{ FactReviews : customer
+    DimSeller ||--o{ FactOrderItems : seller
+    DimProduct ||--o{ FactOrderItems : product
 ```
 
----
-
-# 3. Layer 1 — Raw Data
-
-The source is a CSV flat file:
-
-```text
-sales_5000000.csv
-```
-
-Characteristics:
-
-```text
-5,000,000 rows
-14 columns
-~596 MB
-```
-
-The raw dataset contains exact duplicate rows.
-
-The raw dataset is treated as immutable.
-
-The pipeline never modifies the original source file.
-
-Because of its large size, the raw CSV is excluded from the GitHub repository.
-
----
-
-# 4. Layer 2 — Python Processing
-
-Python and Pandas are used as the first processing layer.
-
-The Python pipeline contains three scripts.
-
-## Profiling
-
-```text
-python/01_profile.py
-```
-
-Responsibilities:
-
-* inspect the source structure;
-* identify data types;
-* detect NULL values;
-* analyze duplicates;
-* analyze cardinality;
-* validate dates;
-* verify financial calculations;
-* generate a profiling report.
-
-Output:
-
-```text
-data/profile/profile_report.json
-```
-
----
-
-## Cleaning and Transformation
-
-```text
-python/02_clean_transform.py
-```
-
-Responsibilities:
-
-* standardize source column names;
-* remove exact duplicate rows;
-* perform required transformations;
-* generate the processed dataset;
-* generate a cleaning report.
-
-Output:
-
-```text
-data/processed/sales_clean.csv
-data/profile/cleaning_report.json
-```
-
-The main row-count transformation is:
-
-```text
-5,000,000
-    ↓
-2,097,152
-```
-
----
-
-## Validation
-
-```text
-python/03_validate.py
-```
-
-The validation script verifies the cleaned dataset before SQL Server loading.
-
-Output:
-
-```text
-data/profile/validation_report.json
-```
-
-Final Python validation status:
-
-```text
-PASS
-```
-
----
-
-# 5. Layer 3 — SQL Server Staging
-
-Database:
-
-```text
-SalesDataEngineering
-```
-
-The staging schema is:
-
-```text
-stg
-```
-
-The main staging table is:
-
-```text
-stg.sales
-```
-
-The processed CSV is loaded into staging before dimensional transformation.
-
-The staging layer provides a controlled intermediate representation of the cleaned source data.
-
----
-
-# 6. Layer 4 — Dimensional Data Warehouse
-
-The warehouse schema is:
-
-```text
-dw
-```
-
-The dimensional model follows a Kimball-style star schema.
-
-The final dimensions are:
-
-```text
-dw.DimDate
-dw.DimGeography
-dw.DimItem
-dw.DimSalesOrder
-```
-
-The central fact table is:
-
-```text
-dw.FactSales
-```
-
----
-
-# 7. DimDate
-
-`DimDate` contains calendar attributes:
-
-```text
-DateKey
-FullDate
-CalendarYear
-QuarterNumber
-MonthNumber
-MonthName
-DayOfMonth
-DayOfWeekNumber
-DayOfWeekName
-```
-
-The dimension is used as a role-playing dimension.
-
-The two date roles are:
-
-```text
-Order_Date → OrderDateKey
-Ship_Date  → ShipDateKey
-```
-
-This allows the same date dimension to support both order and shipment analysis.
-
----
-
-# 8. DimGeography
-
-`DimGeography` contains:
-
-```text
-GeographyKey
-Region
-Country
-```
-
-The dimension contains unique `Region + Country` combinations.
-
-Final row count:
-
-```text
-185
-```
-
----
-
-# 9. DimItem
-
-`DimItem` contains:
-
-```text
-ItemKey
-Item_Type
-Unit_Price
-Unit_Cost
-```
-
-The source analysis established:
-
-```text
-Item_Type → Unit_Price
-Item_Type → Unit_Cost
-```
-
-Therefore, `Unit_Price` and `Unit_Cost` are stored in the dimension rather than duplicated in the fact table.
-
-Final row count:
-
-```text
-12
-```
-
----
-
-# 10. DimSalesOrder
-
-`DimSalesOrder` is implemented as a junk dimension.
-
-It contains:
-
-```text
-SalesOrderKey
-Sales_Channel
-Order_Priority
-```
-
-The dimension stores unique combinations of:
-
-```text
-Sales_Channel + Order_Priority
-```
-
-Final row count:
-
-```text
-8
-```
-
-Combining these two low-cardinality attributes avoids maintaining two separate dimensions for them.
-
----
-
-# 11. FactSales
-
-The central fact table is:
-
-```text
-dw.FactSales
-```
-
-The grain is:
-
-> One row represents one unique sales transaction identified by `Order_ID` for one `Item_Type`.
-
-The fact table contains:
-
-```text
-SalesKey
-Order_ID
-OrderDateKey
-ShipDateKey
-GeographyKey
-ItemKey
-SalesOrderKey
-Units_Sold
-Total_Revenue
-Total_Cost
-Total_Profit
-```
-
-`Order_ID` is retained as a degenerate dimension.
-
-The foreign keys connect the fact table to:
-
-```text
-DimDate
-DimGeography
-DimItem
-DimSalesOrder
-```
-
----
-
-# 12. Final Star Schema
-
-```text
-                    DimDate
-                   /       \
-                  /         \
-         OrderDateKey     ShipDateKey
-                \             /
-                 \           /
-                  ┌─────────┐
-DimGeography ────►│FactSales│◄──── DimItem
-                  └─────────┘
-                       ▲
-                       │
-                 DimSalesOrder
-```
-
-The fact table is the center of the model and the dimensions provide the descriptive context used for analysis.
-
----
-
-# 13. Layer 5 — Data Quality
-
-Data quality validation is performed after the warehouse load.
-
-The SQL Server checks include:
-
-```text
-Row count
-Unique Order_ID
-NULL checks
-Dimension lookups
-Quantity validation
-Revenue reconciliation
-Cost reconciliation
-Profit reconciliation
-Cost <= Price
-Ship date validation
-```
-
-All final checks passed.
-
-Detailed documentation is available in:
-
-```text
-docs/data_quality.md
-```
-
----
-
-# 14. Layer 6 — Power BI
-
-Power BI connects to the dimensional warehouse.
-
-The final analytical model uses:
-
-```text
-DimDate
-DimGeography
-DimItem
-DimSalesOrder
-FactSales
-```
-
-The staging table is not used by the final dashboard.
-
-The Power BI report contains:
-
-* KPI cards;
-* revenue and transaction trends;
-* top item types by revenue;
-* top item types by profit;
-* revenue share by region;
-* profit by sales channel;
-* interactive slicers;
-* a Reset Filters button.
-
----
-
-# 15. End-to-End Data Flow
-
-The complete pipeline can therefore be summarized as:
-
-```text
-sales_5000000.csv
-        │
-        ▼
-Python / Pandas
-        │
-        ├── Profiling
-        ├── Cleaning
-        ├── Transformation
-        └── Validation
-        │
-        ▼
-sales_clean.csv
-        │
-        ▼
-SQL Server
-        │
-        ▼
-stg.sales
-        │
-        ▼
-DimDate
-DimGeography
-DimItem
-DimSalesOrder
-        │
-        ▼
-FactSales
-        │
-        ▼
-Data Quality Checks
-        │
-        ▼
-Power BI
-        │
-        ▼
-Sales Analytics Dashboard
-```
-
----
-
-# 16. Architecture Summary
-
-The architecture separates:
-
-* source data;
-* Python processing;
-* staging;
-* dimensional modeling;
-* data quality;
-* analytics.
-
-This separation makes the pipeline easier to understand, validate and extend while demonstrating the main components of an end-to-end data engineering workflow.
+## Fact grains
+
+| Fact table | One row represents | Measures / attributes |
+|---|---|---|
+| `dw.fact_orders` | One order (`order_id`) | Order count, status, purchase and delivery timestamps |
+| `dw.fact_order_items` | One order item (`order_id`, `order_item_id`) | Item price, freight, seller, product, order and delivery dates |
+| `dw.fact_payments` | One payment sequence (`order_id`, `payment_sequential`) | Payment value, type, installments |
+| `dw.fact_reviews` | One source review row | Review score, review timestamps; repeated review IDs are allowed |
+
+## Modeling choices
+
+- Exact duplicate rows are removed only after comparing all columns. Repeated `review_id`, `customer_unique_id`, ZIP prefix, or `order_id` in a child fact are not removed as if they were duplicate transactions.
+- `customer_id` is unique per customer/order record in this Olist export. `customer_unique_id` links observed records to a repeat-customer identity.
+- Product and seller names are absent. `product_id` and `seller_id` remain for joins, but should be hidden from casual browsing except on seller drill-through.
+- Geolocation is staged and profiled. It is not loaded to the reporting star because ZIP prefixes contain many coordinate records and do not define a one-row ZIP dimension.
+- Item revenue is `SUM(FactOrderItems[price])`; freight and payment values are separate measures.
+- The order date is the active date role for item sales. Delivery date is inactive and used by `USERELATIONSHIP` when needed.
+- Seller-state row security needs an explicit scope for order-level payment, delivery, and review facts; those facts do not carry a seller key.
+
+## Runtime status
+
+Python profiling, cleaning, and validation reports are generated. The PostgreSQL pipeline was executed on a temporary PostgreSQL 16.15 local-only cluster; all 34 SQL checks passed. The temporary cluster was stopped after verification. A persistent user endpoint and the Power BI Desktop PBIX build remain pending.
